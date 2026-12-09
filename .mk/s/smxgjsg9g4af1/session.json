@@ -1,0 +1,16 @@
+{
+  "sess": "smxgjsg9g4af1",
+  "phase": "setup",
+  "engine": "opencode",
+  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "events": [
+    {
+      "id": 1,
+      "kind": "msg",
+      "text": "Starting MK Cloud Agent (opencode / nvidia/nemotron-3.5-super-vl:free)",
+      "at": 1796846139570
+    }
+  ],
+  "stream": "",
+  "updated": 1796846139570
+}
