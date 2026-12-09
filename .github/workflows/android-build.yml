@@ -1,0 +1,132 @@
+# ========================================================
+# MK Agent — Fast Android APK Builder (No Gradle)
+# Developer: Taha "MAKSIM" (+963 954 294 370)
+# Copyright (c) 2026 MAKSIM. All rights reserved.
+# ========================================================
+name: Android APK (Fast No-Gradle)
+
+on:
+  workflow_dispatch:
+    inputs:
+      min_sdk:
+        description: Minimum Android SDK
+        required: false
+        default: '23'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile and sign APK with SDK tools
+        env:
+          MIN_SDK: ${{ inputs.min_sdk || '23' }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT="$(ls -1 "$SDK/build-tools" | sort -V | tail -n 1)"
+          PLAT="$(ls -1 "$SDK/platforms" | sort -V | tail -n 1)"
+          if [ -z "$PLAT" ] || [ ! -f "$SDK/platforms/$PLAT/android.jar" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+            BT="$(ls -1 "$SDK/build-tools" | sort -V | tail -n 1)"
+            PLAT="$(ls -1 "$SDK/platforms" | sort -V | tail -n 1)"
+          fi
+          TOOLS="$SDK/build-tools/$BT"
+          AJAR="$SDK/platforms/$PLAT/android.jar"
+          echo "[mk-apk] Using build-tools=$BT platform=$PLAT"
+
+          OUT="$(mktemp -d)"
+          mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/res"
+
+          RES_ARGS=()
+          if [ -d res ] && [ -n "$(find res -type f 2>/dev/null)" ]; then
+            "$TOOLS/aapt2" compile --dir res -o "$OUT/res.zip"
+            RES_ARGS=(-I "$AJAR" "$OUT/res.zip")
+          else
+            RES_ARGS=(-I "$AJAR")
+          fi
+
+          "$TOOLS/aapt2" link \
+            "${RES_ARGS[@]}" \
+            --manifest AndroidManifest.xml \
+            --java "$OUT/gen" \
+            --min-sdk-version "${MIN_SDK:-23}" \
+            --target-sdk-version 34 \
+            -o "$OUT/unsigned.apk"
+
+          find src "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
+          javac -encoding UTF-8 --release 11 \
+            -classpath "$AJAR" \
+            -d "$OUT/classes" \
+            @"$OUT/sources.txt"
+
+          find "$OUT/classes" -name "*.class" > "$OUT/classes.txt"
+          "$TOOLS/d8" --min-api "${MIN_SDK:-23}" --lib "$AJAR" \
+            --output "$OUT/dex" \
+            @"$OUT/classes.txt"
+
+          (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes*.dex)
+          if [ -d assets ] && [ -n "$(find assets -type f 2>/dev/null)" ]; then
+            zip -qr "$OUT/unsigned.apk" assets
+          fi
+
+          "$TOOLS/zipalign" -p -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
+
+          KS="$OUT/signing.jks"
+          if [ -n "${KS_B64:-}" ] && [ -n "${KS_PASS:-}" ]; then
+            echo "$KS_B64" | base64 -d > "$KS"
+            ALIAS="${KEY_ALIAS:-app}"
+            KPASS="${KEY_PASS:-$KS_PASS}"
+            SPASS="$KS_PASS"
+          else
+            SPASS="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16)"
+            KPASS="$SPASS"
+            ALIAS="mkapp"
+            keytool -genkeypair -v \
+              -keystore "$KS" \
+              -storetype PKCS12 \
+              -alias "$ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$SPASS" -keypass "$KPASS" \
+              -dname "CN=MK Agent App, OU=MAKSIM, O=MAKSIM, C=SY" >/dev/null 2>&1
+          fi
+
+          mkdir -p dist-apk
+          APP_SLUG="$(basename "$GITHUB_REPOSITORY" | tr -cd 'A-Za-z0-9._-')"
+          FINAL="dist-apk/${APP_SLUG:-app}.apk"
+          "$TOOLS/apksigner" sign \
+            --ks "$KS" \
+            --ks-key-alias "$ALIAS" \
+            --ks-pass "pass:$SPASS" \
+            --key-pass "pass:$KPASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --out "$FINAL" \
+            "$OUT/aligned.apk"
+
+          "$TOOLS/apksigner" verify "$FINAL"
+          ls -lh "$FINAL"
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-apk
+          path: dist-apk/*.apk
+          if-no-files-found: error
+          retention-days: 14
