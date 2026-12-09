@@ -15,8 +15,20 @@
       "kind": "cmd",
       "text": "read: /home/runner/work/alyounes_app/alyounes_app",
       "at": 1796846151382
+    },
+    {
+      "id": 3,
+      "kind": "cmd",
+      "text": "read: /home/runner/work/alyounes_app/alyounes_app/lib",
+      "at": 1796846229235
+    },
+    {
+      "id": 4,
+      "kind": "cmd",
+      "text": "read: /home/runner/work/alyounes_app/alyounes_app/lib/main.dart",
+      "at": 1796846234875
     }
   ],
   "stream": "سأستكشف محتويات المستودع الحالي للإجابة على سؤالك.\nهذا مشروع Flutter. لننظر إلى هيكل الملفات الأساسية:\n",
-  "updated": 1796846228070
+  "updated": 1796846234875
 }
