@@ -1,6 +1,6 @@
 {
   "sess": "smxgk7ldbb912",
-  "phase": "running",
+  "phase": "done",
   "engine": "opencode",
   "model": "nvidia/nemotron-3.5-super-vl:free",
   "events": [
@@ -15,8 +15,14 @@
       "kind": "cmd",
       "text": "bash: git status --short && echo \"---\" && git log --oneline -5 2>/dev/null || echo \"no commits\"",
       "at": 1796846932797
+    },
+    {
+      "id": 3,
+      "kind": "done",
+      "text": "Finished",
+      "at": 1796846993250
     }
   ],
   "stream": "سأتحقق من حالة المستودع الآن لإعطائك تحديثاً دقيقاً.\nالمستودع نظيف ولا توجد تعديلات غير ملتزمة. آخر العمليات كانت سير عمل CI/CD (بناء APK و Cloud Runner).\n\nما الذي تريد أن أعمله لك في هذا المشروع؟ (إضافة ميزة، إصلاح عطل، مراجعة كود، إلخ.)",
-  "updated": 1796846990180
+  "updated": 1796846993250
 }
