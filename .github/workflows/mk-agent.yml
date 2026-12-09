@@ -1,0 +1,87 @@
+# ========================================================
+# MK Agent — Cloud Runner Workflow
+# Developer: Taha "MAKSIM" (+963 954 294 370)
+# Copyright (c) 2026 MAKSIM. All rights reserved.
+# ========================================================
+name: MK Cloud Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      sess:
+        description: Session ID
+        required: true
+      engine:
+        description: CLI agent engine
+        required: true
+        default: opencode
+      model:
+        description: Model ID
+        required: false
+        default: nvidia/nemotron-3.5-super-vl:free
+      task:
+        description: User task
+        required: true
+      mode:
+        description: Mode (build or plan)
+        required: false
+        default: build
+      hist:
+        description: Previous turns summary
+        required: false
+        default: ''
+      chat:
+        description: Persistent chat ID
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mk-cloud-${{ inputs.sess }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+      MK_SESS: ${{ inputs.sess }}
+      MK_ENGINE: ${{ inputs.engine }}
+      MK_MODEL: ${{ inputs.model }}
+      MK_TASK: ${{ inputs.task }}
+      MK_MODE: ${{ inputs.mode }}
+      MK_HIST: ${{ inputs.hist }}
+      MK_CHAT: ${{ inputs.chat }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache CLI agent binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.mk-cloud/npm
+            ~/.local
+          key: mk-cli-${{ runner.os }}-${{ inputs.engine }}
+
+      - name: Install selected CLI engine
+        run: python3 .mk/engine/runner.py --setup
+
+      - name: Execute cloud agent task
+        run: python3 .mk/engine/runner.py
